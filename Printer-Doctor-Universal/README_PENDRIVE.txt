@@ -1,20 +1,40 @@
 ========================================================================
-  Printer Doctor Universal - Auditoria, Drivers Web e Reparo (Pendrive)
+  Printer Doctor Universal v1.2.0 - Auditoria, Autoteste e Reparo
   Compativel com TODAS as marcas: Epson, HP, Brother, Canon, Kyocera,
   Ricoh, Samsung, Xerox, Lexmark, Pantum (USB, Rede TCP/IP, IPP, SMB)
 ========================================================================
 
 COMO COLOCAR NO PENDRIVE:
-  Copie a pasta inteira "Epson-Doctor" para o seu pendrive.
+  Copie a pasta inteira "Epson-Doctor" (ou use o PrinterDoctor.exe direto)
+  para o seu pendrive.
 
 COMO USAR EM QUALQUER PC:
   1. Plugue o pendrive na maquina.
-  2. Abra a pasta e execute:
-     - "Iniciar_Epson_Doctor.bat" (abre na hora; pede seu login de
-       suporte/UAC somente quando voce clicar em Corrigir ou Instalar)
-     OU
-     - "Iniciar_Como_Administrador_Suporte.bat" (ja pede seu login de
-       suporte na entrada e preserva usuario e proxy do operador).
+  2. Execute "PrinterDoctor.exe" (ou "Iniciar_Epson_Doctor.bat" de reserva).
+     - Ja inicia fazendo Inspecao Media + Autoteste REAL silencioso do
+       Windows (Microsoft Print to PDF) e seleciona TODAS as correcoes
+       necessarias automaticamente (sem checkboxes manuais!).
+     - Pede seu Login de Suporte (UAC) somente na hora de corrigir/instalar.
+
+NOVIDADES DA v1.2.0 (FIX STARTDOCPRINTER / 0x00000bbb):
+  - Autoteste REAL silencioso via "Microsoft Print to PDF" (.NET PrintDocument)
+    logo na auditoria: detecta na hora se o erro StartDocPrinter / 0x00000bbb
+    e GLOBAL no subsistema do Windows ou restrito a fila fisica.
+  - Reparo profundo de ACLs do Windows 11 (24H2 / 25H2 / Build 26100-26300):
+    restaura permissoes de RESTRICTED SERVICES\PrintSpoolerService,
+    ALL APPLICATION PACKAGES (AppContainer), CREATOR OWNER, SYSTEM, Admin,
+    Users, DefaultSpoolDirectory, C:\Windows\Temp, %TEMP% do operador e
+    reinstala Printing-PrintToPDFServices-Features se o PDF continuar falhando.
+  - Ativa e le Microsoft-Windows-PrintService/Operational + crashes de
+    spoolsv/PrintIsolationHost/printfilterpipelinesvc + Monitores de Terceiros
+    + Controlled Folder Access + ultimos Windows Updates (KBs).
+  - Validacao REAL de impressao na sessao do operador (ZERO popups falsos de
+    "Sucesso" junto com "0x00000bbb"!) com fallback RAW/Direto + oferta 1 clique
+    de DISM + SFC /scannow se o subsistema do Windows estiver corrompido.
+  - Console PowerShell/CMD persistente (nunca e apagado ao reauditar) e
+    gravacao automatica de logs em Relatorios\.
+  - Limpeza profunda DriverStore agora encerra PrintIsolationHost/splwow64/
+    printfilterpipelinesvc e confere $LASTEXITCODE honestamente.
 
 OS 2 NIVEIS DE INSPECAO:
   [1] Inspecao MEDIA (Rapida, ~5-10s):

@@ -4,7 +4,7 @@ Ferramentas portáteis (zero instalação, 64-bit) desenvolvidas para manutenç�
 
 ## Download Rápido (1 clique)
 
-Baixe os pacotes prontos na aba **[Releases (v1.0.0)](https://github.com/Kalion144/kit-suporte-pendrive-windows/releases/latest)**:
+Baixe os pacotes prontos na aba **[Releases (v1.2.0 — Última Versão)](https://github.com/Kalion144/kit-suporte-pendrive-windows/releases/latest)**:
 
 - **`Kit_Pendrive_Suporte_Completo.zip`** — Kit completo com as duas ferramentas (`PrinterDoctor.exe` + `GrantBioDoctor.exe`)
 - **`Printer-Doctor-Universal.zip`** — Somente o Printer Doctor Universal
@@ -17,10 +17,17 @@ Baixe os pacotes prontos na aba **[Releases (v1.0.0)](https://github.com/Kalion1
 
 Compatível com **todas as marcas de impressoras** (Epson, HP, Brother, Canon, Kyocera, Ricoh, Samsung, Xerox, Lexmark, Pantum — USB, TCP/IP, WSD, IPP e Compartilhada).
 
-### Principais recursos
+### Principais recursos (`v1.2.0`)
+- **Seleção 100% automática (modo 1 clique):** sem caixinhas manuais; mantém **apenas 1 impressora física limpa** (remove duplicadas, WSD instáveis e filas fantasmas sem tocar na *Fila de Impressão da Raiz*).
+- **Autoteste real do subsistema Windows (`Microsoft Print to PDF`) + diagnóstico profundo de `StartDocPrinter` / `0x00000bbb`:**
+  - Testa silenciosamente a impressão via `.NET PrintDocument` no `Microsoft Print to PDF` logo na inspeção, distinguindo na hora corrupção global do Windows 11 vs. problema local do driver/porta.
+  - Restaura ACLs completas do Windows 11 (`24H2`/`25H2`/`Build 26100–26300`), incluindo **`RESTRICTED SERVICES\PrintSpoolerService`**, **`ALL APPLICATION PACKAGES`** (AppContainer / Bloco de Notas MSIX), `CREATOR OWNER`, `SYSTEM`, `Administrators`, `Users`, `DefaultSpoolDirectory`, `C:\Windows\Temp` e `%TEMP%` do operador.
+  - Reinstala automaticamente o recurso `Printing-PrintToPDFServices-Features` se o PDF continuar falhando e ativa/lê **`Microsoft-Windows-PrintService/Operational`**, crashes de `spoolsv`/`PrintIsolationHost`/`printfilterpipelinesvc`, Monitores de Terceiros, Acesso a Pastas Controlado (Defender) e últimos Windows Updates (KBs).
+  - Valida a impressão real programaticamente na sessão do operador (zero popups contraditórios de "Sucesso" + `0x00000bbb`), com fallback automático RAW/Direto e oferta em 1 clique de `DISM + SFC /scannow`.
+  - **Console persistente** (nunca apagado ao reauditar) + gravação automática de logs em `Relatorios/`.
 - **2 níveis de inspeção:**
-  - **Média (Rápida, ~5–10s):** lista todas as impressoras (nome, driver, USB/TCP-IP/WSD, IP real, status, portas `9100`/`631`/`80`), Spooler/fila, **Windows Protected Print (WPP)**, **Windows Ready Print**, **`PostSPUpgrade` (`0x000007d1`)**, `winprint`, políticas de compartilhamento (`0x0000011b` / `0x00000709` / `0x00000bcb`), dispositivos USB PnP, `PrintService/Admin` e flags de boot `Setup/OOBE`.
-  - **Completa (Auditoria Total):** tudo da Média + `DriverStore` (`pnputil`), GPOs (`DeviceInstall\Restrictions`), HVCI (Isolamento de Núcleo), Proxy WinINET vs. WinHTTP, espaço em disco, Firewall local, crashes no Event Viewer e **varredura da rede local na porta 9100** descobrindo IP e modelo.
+  - **Média (Rápida, ~5–10s):** autoteste PDF, todas as impressoras (nome, driver, USB/TCP-IP/WSD, IP real, status, portas `9100`/`631`/`80`), Spooler/fila, **Windows Protected Print (WPP)**, **Windows Ready Print**, **`PostSPUpgrade` (`0x000007d1`)**, `winprint`, `DefaultSpoolDirectory`, `PrintService/Admin` + `Operational`, crashes e flags de boot `Setup/OOBE`.
+  - **Completa (Auditoria Total):** tudo da Média + `DriverStore` (`pnputil`), GPOs (`DeviceInstall\Restrictions`), HVCI (Isolamento de Núcleo), últimos KBs, espaço em disco e **varredura da rede local na porta 9100** descobrindo IP e modelo.
 - **Detecção automática de Domínio AD vs. Workgroup (`PartOfDomain`):** prioriza drivers compatíveis com domínio (`PCL6 / Universal / V4 / Class Driver`) para evitar `0x000007d1` e bloqueios por GPO.
 - **Pesquisa e download automático de drivers pela web via PowerShell/CMD** (com suporte a proxy corporativo e cache offline automático no pendrive em `Drivers/Cache_Web/`), consultando `drivers_catalog.json` e o **Microsoft Update Catalog (WHQL)**.
 - **Instalação e preparo completo para uso final:** pré-correções, porta limpa (`USB` ou `Standard TCP/IP 9100` com SNMP desativado), fallback automático para `Microsoft PCL6/IPP Class Driver` se o domínio bloquear, papel **A4**, **Online**, **Impressora Padrão** e **Página de Teste**.
