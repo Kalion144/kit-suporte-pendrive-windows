@@ -161,7 +161,7 @@ function Resolve-PrinterIpSmart {
         } catch {}
     }
 
-    # 5. Resolver hostname presente no nome da impressora (ex.: EPSON71CE2D, BRW..., NPI...) via DNS/NetBIOS
+    # 5. Resolver hostname presente no nome da impressora (ex.: EPSONXXXXXX, BRW..., NPI...) via DNS/NetBIOS
     if ($PrinterName -match "\b([A-Za-z]{2,12}[0-9A-Fa-f]{4,10})\b") {
         $hostCand = $Matches[1]
         foreach ($tryHost in @($hostCand, "$hostCand.local")) {
