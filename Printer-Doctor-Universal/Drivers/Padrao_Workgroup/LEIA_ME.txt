@@ -1,0 +1,3 @@
+Coloque aqui instaladores completos padrao (ex.: STD, Full Package) para maquinas fora de dominio (Workgroup) de qualquer marca.
+
+Em maquinas de dominio, o Printer Doctor prioriza automaticamente Drivers\Dominio_PCL6_Universal\, pesquisa na web (Catalogo / Microsoft Update Catalog) ou aplica o fallback nativo Microsoft PCL6/IPP Class Driver para evitar erro 0x000007d1.

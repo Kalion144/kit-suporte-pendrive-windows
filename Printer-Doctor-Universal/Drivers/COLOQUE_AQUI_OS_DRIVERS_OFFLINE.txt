@@ -1,0 +1,7 @@
+Coloque aqui os instaladores OFFLINE completos das impressoras Epson (ou de outras marcas) para instalar sem depender da internet/proxy do cartorio!
+
+Exemplos para a Epson WorkForce Pro WF-M5899 (Windows 11 64-bit):
+  - WFM5899_STD_X64_38005_AM.exe   (Driver Padrao Completo)
+  - WFM5899_PCL6_X64_210000_AM.exe (Driver PCL6)
+
+Depois basta clicar em "Instalar Driver (Pendrive)" dentro do Epson Doctor!

@@ -1,0 +1,4 @@
+Coloque aqui drivers COMPATIVEIS COM DOMINIO AD (ex.: PCL6, Universal Print Driver, V4 ou pastas .inf extraidas com 7-Zip) de qualquer marca (Epson, HP, Brother, Canon, Kyocera, Ricoh, Samsung, Xerox).
+
+DICA: Se voce extrair o .exe com 7-Zip deixando o arquivo .inf aqui dentro, o Printer Doctor instala 100% silenciosamente via pnputil + Add-PrinterDriver sem precisar clicar em Avancar!
+Os drivers baixados automaticamente pela web tambem ficam salvos em Drivers\Cache_Web\.

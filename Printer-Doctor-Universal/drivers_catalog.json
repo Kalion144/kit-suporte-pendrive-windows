@@ -1,0 +1,60 @@
+{
+  "description": "Catalogo universal editavel de drivers diretos (HTTPS) para o Printer Doctor. Voce pode adicionar links diretos (.exe, .zip ou .cab) de qualquer modelo de impressora do cartorio.",
+  "drivers": [
+    {
+      "id": "epson-wfm5899-pcl6",
+      "brand": "Epson",
+      "modelPattern": "WF-?M5899|M5899",
+      "name": "Epson WF-M5899 - Driver PCL6 x64 (Recomendado para Dominio)",
+      "type": "PCL6",
+      "domainSafe": true,
+      "arch": "x64",
+      "url": "https://ftp.epson.com/drivers/WFM5899_PCL6_X64_210000_AM.exe",
+      "filename": "WFM5899_PCL6_X64_210000_AM.exe",
+      "driverNameHint": "EPSON WF-M5899 Series PCL6"
+    },
+    {
+      "id": "epson-wfm5899-std",
+      "brand": "Epson",
+      "modelPattern": "WF-?M5899|M5899",
+      "name": "Epson WF-M5899 - Driver Padrao Completo x64 (Workgroup)",
+      "type": "STD",
+      "domainSafe": false,
+      "arch": "x64",
+      "url": "https://ftp.epson.com/drivers/WFM5899_STD_X64_38005_AM.exe",
+      "filename": "WFM5899_STD_X64_38005_AM.exe",
+      "driverNameHint": "EPSON WF-M5899 Series"
+    },
+    {
+      "id": "hp-upd-pcl6",
+      "brand": "HP",
+      "modelPattern": "HP|LaserJet|OfficeJet|DeskJet|PageWide|Color Laser",
+      "name": "HP Universal Printing PCL 6 (Via Microsoft Update Catalog)",
+      "type": "CATALOG_QUERY",
+      "domainSafe": true,
+      "arch": "x64",
+      "catalogQuery": "HP Universal Printing PCL 6",
+      "driverNameHint": "HP Universal Printing PCL 6"
+    },
+    {
+      "id": "ms-pcl6-class",
+      "brand": "Universal",
+      "modelPattern": ".*",
+      "name": "Microsoft PCL6 Class Driver (Nativo Windows - 100% Dominio / Offline)",
+      "type": "INBOX",
+      "domainSafe": true,
+      "arch": "x64",
+      "driverNameHint": "Microsoft PCL6 Class Driver"
+    },
+    {
+      "id": "ms-ipp-class",
+      "brand": "Universal",
+      "modelPattern": ".*",
+      "name": "Microsoft IPP Class Driver (Nativo Windows - Mopria / Rede IPP / WPP)",
+      "type": "INBOX",
+      "domainSafe": true,
+      "arch": "x64",
+      "driverNameHint": "Microsoft IPP Class Driver"
+    }
+  ]
+}
