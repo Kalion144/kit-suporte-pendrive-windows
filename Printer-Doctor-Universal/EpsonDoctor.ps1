@@ -207,10 +207,11 @@ if (-not [string]::IsNullOrWhiteSpace($ElevatedTask)) {
     }
 
     $res = [ordered]@{
-        Task    = $ElevatedTask
-        Success = $false
-        Summary = ""
-        LogText = ""
+        Task        = $ElevatedTask
+        Success     = $false
+        Summary     = ""
+        LogText     = ""
+        PrinterName = ""
     }
 
     try {
@@ -273,9 +274,18 @@ if (-not [string]::IsNullOrWhiteSpace($ElevatedTask)) {
             foreach ($f in $stale) { Remove-Item $f.FullName -Force -Recurse -ErrorAction SilentlyContinue }
             Add-ExecLog "OK: Removidos $($stale.Count) arquivo(s) travado(s) em spool\PRINTERS."
 
-            # Restaurar permissoes corretas em spool\PRINTERS (SYSTEM, Administrators, Everyone/Users escrita para spool)
+            # Restaurar permissoes corretas em spool\PRINTERS (SYSTEM, Administrators, Authenticated Users escrita para spool)
             cmd.exe /c "icacls `"$printersDir`" /grant *S-1-5-18:(OI)(CI)F /grant *S-1-5-32-544:(OI)(CI)F /grant *S-1-5-11:(OI)(CI)M /T /C" 2>&1 | Out-Null
-            Add-ExecLog "OK: Permissoes ACL restauradas em $printersDir (fix 0x00000bbb)."
+            # Garantir tambem permissao em C:\Windows\Temp (alguns drivers Epson/V4 criam arquivos temporarios la durante StartDocPrinter)
+            $winTemp = "$env:SystemRoot\Temp"
+            if (Test-Path $winTemp) {
+                cmd.exe /c "icacls `"$winTemp`" /grant *S-1-5-18:(OI)(CI)F /grant *S-1-5-32-544:(OI)(CI)F /grant *S-1-5-11:(OI)(CI)M /C" 2>&1 | Out-Null
+            }
+            Add-ExecLog "OK: Permissoes ACL restauradas em $printersDir e $winTemp (fix 0x00000bbb)."
+
+            # Restaurar eventuais dispositivos PnP essenciais (ex: Fila de Impressao da Raiz)
+            pnputil.exe /scan-devices 2>&1 | Out-Null
+            Add-ExecLog "OK: pnputil /scan-devices executado para garantir Fila de Impressao da Raiz integra."
 
             # 5. Iniciar servicos dependentes e Spooler
             Set-Service -Name Spooler -StartupType Automatic -ErrorAction SilentlyContinue
@@ -303,12 +313,26 @@ if (-not [string]::IsNullOrWhiteSpace($ElevatedTask)) {
         }
 
         function Configure-PrinterReadyForEndUser([string]$pName, [bool]$printTest) {
-            # Forcar PrintProcessor=winprint e Datatype=RAW no Registro (previne 0x00000bbb!)
+            # Verificar PrintProcessor e SpoolDirectory da fila (so altera para winprint se o configurado estiver ausente/corrompido!)
             $prReg = "HKLM:\SYSTEM\CurrentControlSet\Control\Print\Printers\$pName"
             if (Test-Path $prReg) {
-                New-ItemProperty -Path $prReg -Name "Print Processor" -Value "winprint" -PropertyType String -Force -ErrorAction SilentlyContinue | Out-Null
-                New-ItemProperty -Path $prReg -Name "Datatype" -Value "RAW" -PropertyType String -Force -ErrorAction SilentlyContinue | Out-Null
-                Add-ExecLog "OK: PrintProcessor='winprint' e Datatype='RAW' aplicados em '$pName' (fix 0x00000bbb)."
+                $prProps = Get-ItemProperty $prReg -ErrorAction SilentlyContinue
+                $curPP = [string]$prProps."Print Processor"
+                $ppRegKey = "HKLM:\SYSTEM\CurrentControlSet\Control\Print\Environments\Windows x64\Print Processors\$curPP"
+                $ppValid = (-not [string]::IsNullOrWhiteSpace($curPP)) -and (Test-Path $ppRegKey)
+                if (-not $ppValid) {
+                    New-ItemProperty -Path $prReg -Name "Print Processor" -Value "winprint" -PropertyType String -Force -ErrorAction SilentlyContinue | Out-Null
+                    New-ItemProperty -Path $prReg -Name "Datatype" -Value "RAW" -PropertyType String -Force -ErrorAction SilentlyContinue | Out-Null
+                    Add-ExecLog "OK: PrintProcessor ausente ('$curPP') restaurado para 'winprint' / 'RAW' em '$pName'."
+                } else {
+                    Add-ExecLog "OK: PrintProcessor '$curPP' integro mantido em '$pName'."
+                }
+                # Limpar SpoolDirectory individual invalido (causa 0x00000bbb!)
+                $spDir = [string]$prProps.SpoolDirectory
+                if (-not [string]::IsNullOrWhiteSpace($spDir) -and -not (Test-Path $spDir)) {
+                    Set-ItemProperty -Path $prReg -Name "SpoolDirectory" -Value "" -ErrorAction SilentlyContinue
+                    Add-ExecLog "OK: SpoolDirectory invalido ('$spDir') limpo em '$pName'."
+                }
             }
             try {
                 Set-PrintConfiguration -PrinterName $pName -PaperSize A4 -ErrorAction SilentlyContinue
@@ -324,12 +348,7 @@ if (-not [string]::IsNullOrWhiteSpace($ElevatedTask)) {
                 cmd.exe /c "rundll32 printui.dll,PrintUIEntry /y /n `"$pName`"" 2>&1 | Out-Null
                 Add-ExecLog "OK: '$pName' garantida ONLINE, sem pausa e definida como PADRAO."
             } catch {}
-
-            if ($printTest) {
-                Add-ExecLog "Enviando Pagina de Teste do Windows para '$pName'..."
-                Start-Process -FilePath "rundll32.exe" -ArgumentList "printui.dll,PrintUIEntry /k /n `"$pName`""
-                Add-ExecLog "OK: Pagina de Teste enviada!"
-            }
+            # Nota: a Pagina de Teste e enviada pela sessao interativa do operador logado logo apos concluir esta etapa elevada!
         }
 
         function Remove-AllDuplicatePhysicalPrinters([string]$keepName) {
@@ -343,17 +362,17 @@ if (-not [string]::IsNullOrWhiteSpace($ElevatedTask)) {
                 Remove-Printer -Name $pr.Name -ErrorAction SilentlyContinue
                 $removed++
             }
-            # Remover tambem filas PnP fantasmas/WSD (SWD\PRINTENUM) para o Windows nao recriar copias WSD sozinho!
+            # Remover apenas filas PnP fantasmas/desconectadas (NUNCA remover SWD\PRINTENUM\PRINTQUEUES / Fila de Impressao da Raiz!)
             try {
                 $ghostQueues = @(Get-PnpDevice -Class PrintQueue -ErrorAction SilentlyContinue | Where-Object {
-                    $_.FriendlyName -notmatch "Microsoft Print to PDF|Microsoft XPS|Fax|OneNote" -and
+                    $_.InstanceId -match "^SWD\\PRINTENUM\\\{" -and
+                    $_.Status -ne "OK" -and
+                    $_.FriendlyName -notmatch "Fila de Impress|Root Print Queue|Microsoft Print to PDF|Microsoft XPS|Fax|OneNote" -and
                     (-not $keepName -or $_.FriendlyName -ne $keepName)
                 })
                 foreach ($gq in $ghostQueues) {
-                    if ($gq.InstanceId -match "^SWD\\PRINTENUM") {
-                        pnputil.exe /remove-device "$($gq.InstanceId)" 2>&1 | Out-Null
-                        Add-ExecLog "Removida entrada PnP redundante: $($gq.FriendlyName)"
-                    }
+                    pnputil.exe /remove-device "$($gq.InstanceId)" 2>&1 | Out-Null
+                    Add-ExecLog "Removida fila PnP fantasma: $($gq.FriendlyName)"
                 }
             } catch {}
             Add-ExecLog "OK: Total de filas fisicas redundantes removidas: $removed."
@@ -485,24 +504,26 @@ if (-not [string]::IsNullOrWhiteSpace($ElevatedTask)) {
                 }
 
                 if ($targetPort) {
-                    # Escolher o melhor driver ja instalado (em Dominio, preferir PCL6 / Universal / Microsoft Class Driver sobre V3 STD!)
+                    # Escolher o melhor driver ja instalado: prioriza SEMPRE PCL6/Universal oficial da fabricante (evita 0x00000bbb do generico Microsoft em USB!)
                     $isDom = [bool]$cfg.IsDomain
                     $allDrvs = @(Get-PrinterDriver -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
                     $chosenDrv = $null
 
-                    if ($isDom) {
-                        # Em dominio, preferir PCL6 ou Universal ja registrado, ou Microsoft PCL6/IPP Class Driver se V3 estiver com erro
-                        $pcl6 = $allDrvs | Where-Object { $_ -match "PCL6|Universal" -and $_ -notmatch "Microsoft" } | Select-Object -First 1
-                        if ($pcl6 -and -not $cfg.ForceSafeClassDriver) {
-                            $chosenDrv = $pcl6
-                        } elseif ($targetDriver -and ($allDrvs -contains $targetDriver) -and -not $cfg.ForceSafeClassDriver) {
-                            $chosenDrv = $targetDriver
-                        }
+                    $vendorPcl6 = $allDrvs | Where-Object { $_ -match "PCL6|Universal" -and $_ -notmatch "^Microsoft|Generic|Fax|XPS|PDF" } | Select-Object -First 1
+                    $vendorAny  = $allDrvs | Where-Object { $_ -notmatch "^Microsoft|Generic|Fax|XPS|PDF|Remote Desktop|OneNote" } | Select-Object -First 1
+
+                    if ($vendorPcl6) {
+                        $chosenDrv = $vendorPcl6
+                        Add-ExecLog "Driver oficial PCL6/Universal selecionado: '$chosenDrv'."
+                    } elseif ($targetDriver -and ($allDrvs -contains $targetDriver) -and $targetDriver -notmatch "^Microsoft") {
+                        $chosenDrv = $targetDriver
+                        Add-ExecLog "Driver oficial da impressora selecionado: '$chosenDrv'."
+                    } elseif ($vendorAny) {
+                        $chosenDrv = $vendorAny
+                        Add-ExecLog "Driver oficial disponivel selecionado: '$chosenDrv'."
                     } else {
-                        if ($targetDriver -and ($allDrvs -contains $targetDriver)) { $chosenDrv = $targetDriver }
-                    }
-                    if (-not $chosenDrv) {
                         $chosenDrv = Get-SafeInboxDriverCore $targetMode
+                        Add-ExecLog "Nenhum driver da fabricante encontrado — usando nativo '$chosenDrv'."
                     }
 
                     # Remover TODAS as filas fisicas duplicadas/WSD/teste antes de criar a fila unica!
@@ -535,9 +556,10 @@ if (-not [string]::IsNullOrWhiteSpace($ElevatedTask)) {
                     if ($okCreated) {
                         Restart-Service -Name Spooler -Force -ErrorAction SilentlyContinue
                         Start-Sleep -Milliseconds 600
-                        Configure-PrinterReadyForEndUser $cleanName $true
+                        Configure-PrinterReadyForEndUser $cleanName $false
+                        $res.PrinterName = $cleanName
                     }
-                    $res.Summary = "Correcao automatica concluida! Mantida APENAS 1 impressora limpa: '$cleanName' (Porta: $targetPort | Driver: $chosenDrv). Pagina de teste enviada!"
+                    $res.Summary = "Correcao automatica concluida! Mantida APENAS 1 impressora limpa: '$cleanName' (Porta: $targetPort | Driver: $chosenDrv)."
                 } else {
                     # Se nenhuma impressora fisica foi encontrada, apenas limpou duplicadas/Spooler/WPP/permissoes
                     Remove-AllDuplicatePhysicalPrinters ""
@@ -761,7 +783,8 @@ if (-not [string]::IsNullOrWhiteSpace($ElevatedTask)) {
                 if ($cfg.CleanOldBroken) { Remove-AllDuplicatePhysicalPrinters $pName }
                 Restart-Service -Name Spooler -Force -ErrorAction SilentlyContinue
                 Start-Sleep -Milliseconds 600
-                Configure-PrinterReadyForEndUser $pName ([bool]$cfg.PrintTestPage)
+                Configure-PrinterReadyForEndUser $pName $false
+                $res.PrinterName = $pName
 
                 $res.Success = $true
                 $res.Summary = "Impressora '$pName' instalada e PRONTA PARA USO FINAL (unica fila limpa)! Driver: $installedDrv | Porta: $finalPort"
@@ -1193,7 +1216,7 @@ $initW = [Math]::Min(1060, [Math]::Max(860, $wa.Width - 16))
 $initH = [Math]::Min(740,  [Math]::Max(560, $wa.Height - 16))
 
 $form = New-Object System.Windows.Forms.Form
-$form.Text = "Printer Doctor Universal v1.1 — Auditoria e Correcao Automatica (Pendrive)"
+$form.Text = "Printer Doctor Universal v1.1.1 — Auditoria e Correcao Automatica (Pendrive)"
 $form.Size = New-Object System.Drawing.Size($initW, $initH)
 $form.MinimumSize = New-Object System.Drawing.Size(800, 520)
 $form.StartPosition = "CenterScreen"
@@ -1225,7 +1248,7 @@ $form.Controls.Add($pnlHead)
 $pnlHeadLeft = New-Object System.Windows.Forms.Panel
 $pnlHeadLeft.Dock = "Fill"
 $lblH1 = New-Object System.Windows.Forms.Label
-$lblH1.Text = "Printer Doctor Universal v1.1  |  Todas as Marcas (USB / Rede / Dominio)"
+$lblH1.Text = "Printer Doctor Universal v1.1.1  |  Todas as Marcas (USB / Rede / Dominio)"
 $lblH1.ForeColor = [System.Drawing.Color]::White
 $lblH1.Font = New-Object System.Drawing.Font("Segoe UI Semibold", 11.5)
 $lblH1.Location = New-Object System.Drawing.Point(12, 6); $lblH1.AutoSize = $true
@@ -1607,7 +1630,14 @@ $btnAutoFix.Add_Click({
         $txtConsole.AppendText("`r`n`r`n" + $res.LogText + "`r`n")
         $tabs.SelectedTab = $tabConsole
         $lblStatus.Text = $res.Summary
-        [System.Windows.Forms.MessageBox]::Show($res.Summary, "Correcao Concluida", "OK", $(if($res.Success){"Information"}else{"Error"})) | Out-Null
+        # Definir como padrao e enviar Pagina de Teste NA SESSAO DO OPERADOR LOGADO (evita 0x00000bbb da sessao oculta do suporte!)
+        if ($res.Success -and $res.PrinterName) {
+            try {
+                cmd.exe /c "rundll32 printui.dll,PrintUIEntry /y /n `"$($res.PrinterName)`"" 2>&1 | Out-Null
+                Start-Process -FilePath "rundll32.exe" -ArgumentList "printui.dll,PrintUIEntry /k /n `"$($res.PrinterName)`""
+            } catch {}
+        }
+        [System.Windows.Forms.MessageBox]::Show($res.Summary + "`r`n`r`nPagina de teste disparada na sessao do usuario atual!", "Correcao Concluida", "OK", $(if($res.Success){"Information"}else{"Error"})) | Out-Null
         Run-AuditUI "Media"
     }
 })
@@ -1740,7 +1770,13 @@ $btnProvision.Add_Click({
     if ($res) {
         $txtConsole.AppendText("`r`n`r`n" + $res.LogText + "`r`n")
         $tabs.SelectedTab = $tabConsole
-        [System.Windows.Forms.MessageBox]::Show($res.Summary, "Concluido", "OK", $(if($res.Success){"Information"}else{"Error"})) | Out-Null
+        if ($res.Success -and $res.PrinterName) {
+            try {
+                cmd.exe /c "rundll32 printui.dll,PrintUIEntry /y /n `"$($res.PrinterName)`"" 2>&1 | Out-Null
+                Start-Process -FilePath "rundll32.exe" -ArgumentList "printui.dll,PrintUIEntry /k /n `"$($res.PrinterName)`""
+            } catch {}
+        }
+        [System.Windows.Forms.MessageBox]::Show($res.Summary + "`r`n`r`nPagina de teste disparada na sessao do usuario atual!", "Concluido", "OK", $(if($res.Success){"Information"}else{"Error"})) | Out-Null
         Run-AuditUI "Media"
     }
 })
