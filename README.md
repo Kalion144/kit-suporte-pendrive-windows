@@ -1,15 +1,18 @@
-# Kit Suporte Pendrive (Windows 10 / 11)
+# Kit Suporte Pendrive
 
-Ferramentas portáteis (zero instalação, 64-bit) desenvolvidas para manutenção em campo direto do pendrive — com interface gráfica nativa Windows, execução via PowerShell/CMD e suporte controlado a **Login de Suporte / Administrador (UAC)** preservando perfil e proxy do operador logado.
+## Versão 1.2.1 • Epson WF-M5899 pela rede
 
-## Download Rápido (1 clique)
+**[Baixar PrinterDoctor-Rede.exe](https://github.com/Kalion144/kit-suporte-pendrive-windows/releases/download/v1.2.1/PrinterDoctor-Rede.exe)** · [ZIP com código e guia](https://github.com/Kalion144/kit-suporte-pendrive-windows/releases/download/v1.2.1/Printer-Doctor-Rede-1.2.1.zip) · [Kit completo](https://github.com/Kalion144/kit-suporte-pendrive-windows/releases/download/v1.2.1/Kit_Pendrive_Suporte_Completo.zip)
 
-Baixe os pacotes prontos na aba **[Releases (v1.2.0 — Última Versão)](https://github.com/Kalion144/kit-suporte-pendrive-windows/releases/latest)**:
+Para a **WF-M5899 em Windows 11 x64**, abra **PrinterDoctor-Rede.exe** na sessão normal do operador. Informe o IP e o nome do dispositivo que aparecem no painel da LAN e clique em **Rápida**. O aplicativo permite comparar a impressão direta na rede, a fila do Windows e os testes virtuais de PDF e XPS.
 
-- **`Kit_Pendrive_Suporte_Completo.zip`** — Kit completo com as duas ferramentas (`PrinterDoctor.exe` + `GrantBioDoctor.exe`)
-- **`Printer-Doctor-Universal.zip`** — Somente o Printer Doctor Universal
-- **`PrinterDoctor.exe`** — Executável portátil direto (64-bit)
-- **`GrantBioDoctor.exe`** — Executável portátil direto (64-bit)
+[Consulte o guia da edição de rede](Printer-Doctor-Rede/README.md) para preparar o driver offline e interpretar os erros `0x000007d1` e `0x00000bbb`. O driver PCL6 é fornecido [diretamente pela Epson](https://epson.com.br/Suporte/Impressoras/Impressoras-multifuncionais/Epson-WorkForce/Epson-WorkForce-Pro-WF-M5899/s/SPT_C11CK76201). A impressão física ainda requer validação no equipamento.
+
+### Demais ferramentas
+
+A [release v1.2.1](https://github.com/Kalion144/kit-suporte-pendrive-windows/releases/tag/v1.2.1) mantém o GrantBio Doctor e o Printer Doctor Universal anteriores. Use a edição de rede para este diagnóstico da Epson.
+
+> **Atenção ao Universal 1.2.0** — O reparo automático pode remover outras filas físicas e alterar permissões e políticas. Confira o ambiente antes de usá-lo. Falha na impressão de PDF, por si só, não comprova corrupção do Windows.
 
 ---
 
@@ -20,7 +23,7 @@ Compatível com **todas as marcas de impressoras** (Epson, HP, Brother, Canon, K
 ### Principais recursos (`v1.2.0`)
 - **Seleção 100% automática (modo 1 clique):** sem caixinhas manuais; mantém **apenas 1 impressora física limpa** (remove duplicadas, WSD instáveis e filas fantasmas sem tocar na *Fila de Impressão da Raiz*).
 - **Autoteste real do subsistema Windows (`Microsoft Print to PDF`) + diagnóstico profundo de `StartDocPrinter` / `0x00000bbb`:**
-  - Testa silenciosamente a impressão via `.NET PrintDocument` no `Microsoft Print to PDF` logo na inspeção, distinguindo na hora corrupção global do Windows 11 vs. problema local do driver/porta.
+  - Testa silenciosamente a impressão via `.NET PrintDocument` no `Microsoft Print to PDF` logo na inspeção, para sinalizar falhas na fila virtual.
   - Restaura ACLs completas do Windows 11 (`24H2`/`25H2`/`Build 26100–26300`), incluindo **`RESTRICTED SERVICES\PrintSpoolerService`**, **`ALL APPLICATION PACKAGES`** (AppContainer / Bloco de Notas MSIX), `CREATOR OWNER`, `SYSTEM`, `Administrators`, `Users`, `DefaultSpoolDirectory`, `C:\Windows\Temp` e `%TEMP%` do operador.
   - Reinstala automaticamente o recurso `Printing-PrintToPDFServices-Features` se o PDF continuar falhando e ativa/lê **`Microsoft-Windows-PrintService/Operational`**, crashes de `spoolsv`/`PrintIsolationHost`/`printfilterpipelinesvc`, Monitores de Terceiros, Acesso a Pastas Controlado (Defender) e últimos Windows Updates (KBs).
   - Valida a impressão real programaticamente na sessão do operador (zero popups contraditórios de "Sucesso" + `0x00000bbb`), com fallback automático RAW/Direto e oferta em 1 clique de `DISM + SFC /scannow`.
@@ -45,7 +48,4 @@ Diagnóstico e reparo portátil para **Grant Bio / BioCaptureApp (e-Notariado / 
 
 ---
 
-## Como usar no Pendrive
-1. Extraia o `.zip` da Release na raiz do pendrive.
-2. Em qualquer PC Windows 10/11, execute **`PrinterDoctor.exe`** ou **`GrantBioDoctor.exe`** (se o SmartScreen avisar na 1ª vez, clique em *Mais informações → Executar assim mesmo*, ou use o `.bat` de reserva).
-3. Quando precisar de permissão elevada, o programa solicita o **UAC / Login de Suporte** e aguarda você liberar para continuar automaticamente.
+Os executáveis do kit não são assinados. Respeite a política de execução da organização e solicite validação à TI se houver bloqueio.
